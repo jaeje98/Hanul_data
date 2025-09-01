@@ -1,0 +1,115 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hanul's Teacher Page</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, onValue, push } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    
+const firebaseConfig = {
+  apiKey: "AIzaSyB593cI9MNFaA2PLXg15f_vPzNw4TdZ7cs",
+  authDomain: "attendance-bf1ae.firebaseapp.com",
+  databaseURL: "https://attendance-bf1ae-default-rtdb.firebaseio.com",
+  projectId: "attendance-bf1ae",
+  storageBucket: "attendance-bf1ae.firebasestorage.app",
+  messagingSenderId: "174891205152",
+  appId: "1:174891205152:web:ea6fa9c472ff4a99627245",
+  measurementId: "G-V60QKCCP9V"
+};
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const password = "hanul123";
+    const loginBox = document.getElementById("loginBox");
+    const mainBox = document.getElementById("mainBox");
+    const sessionCodeDisplay = document.getElementById("sessionCodeDisplay");
+    const qrDiv = document.getElementById("qrcode");
+    const attendanceBody = document.getElementById("attendanceBody");
+
+    window.login = function() {
+      const input = document.getElementById("password").value;
+      if (input === password) {
+        loginBox.style.display = "none";
+        mainBox.style.display = "block";
+      } else {
+        document.getElementById("loginError").textContent = "Incorrect password!";
+      }
+    }
+
+    window.generateSession = function() {
+      const sessionCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      sessionCodeDisplay.textContent = sessionCode;
+
+      set(ref(db, "sessions/" + sessionCode), { active: true, created: Date.now() });
+      qrDiv.innerHTML = "";
+      new QRCode(qrDiv, window.location.origin + "/student.html?code=" + sessionCode);
+
+      onValue(ref(db, "attendance/" + sessionCode), snapshot => {
+        const data = snapshot.val() || {};
+        attendanceBody.innerHTML = "";
+        Object.values(data).forEach(row => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>${row.name}</td><td>${row.id}</td><td>${row.email || ""}</td><td>${row.time}</td>`;
+          attendanceBody.appendChild(tr);
+        });
+      });
+    }
+
+    window.exportCSV = function() {
+      const sessionCode = sessionCodeDisplay.textContent;
+      if (!sessionCode) return alert("Generate session first!");
+      const refData = ref(db, "attendance/" + sessionCode);
+      onValue(refData, snapshot => {
+        const data = snapshot.val();
+        if (!data) return alert("No attendance data.");
+        let csv = "Name,Student ID,Email,Time\n";
+        Object.values(data).forEach(r => {
+          csv += `${r.name},${r.id},${r.email || ""},${r.time}\n`;
+        });
+        const blob = new Blob([csv], { type: "text/csv" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "attendance.csv";
+        a.click();
+      });
+    }
+  </script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f9f9f9; margin: 0; padding: 0; }
+    header { background: #c8102e; color: white; padding: 15px; font-size: 22px; text-align: center; font-weight: bold; }
+    .container { max-width: 700px; margin: 20px auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    button { padding: 10px; background: #c8102e; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; margin-top: 10px; }
+    button:hover { background: #a50e25; }
+    table { width: 100%; margin-top: 20px; border-collapse: collapse; }
+    th, td { padding: 8px; border: 1px solid #ccc; text-align: center; }
+    th { background-color: #c8102e; color: white; }
+  </style>
+</head>
+<body>
+<header>Hanul's Teacher Page</header>
+<div class="container" id="loginBox">
+  <h2>Enter Admin Password</h2>
+  <input type="password" id="password" placeholder="Enter password">
+  <button onclick="login()">Login</button>
+  <p id="loginError" style="color:red;"></p>
+</div>
+<div class="container" id="mainBox" style="display:none;">
+  <h2>Session Management</h2>
+  <button onclick="generateSession()">Generate Session Code & QR</button>
+  <p><b>Session Code:</b> <span id="sessionCodeDisplay">Not generated</span></p>
+  <div id="qrcode"></div>
+  <h2>Attendance List</h2>
+  <table>
+    <thead><tr><th>Name</th><th>Student ID</th><th>Email</th><th>Check-in Time</th></tr></thead>
+    <tbody id="attendanceBody"></tbody>
+  </table>
+  <button onclick="exportCSV()">Export CSV</button>
+</div>
+</body>
+</html>
